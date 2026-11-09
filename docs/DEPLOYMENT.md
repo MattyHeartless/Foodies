@@ -1,46 +1,26 @@
-# Plan de despliegue: API y frontend
+﻿# Despliegue individual en Coolify
 
-Este plan usa un servidor con Docker Compose 2.30 o posterior, SQL Server accesible y un dominio HTTPS, por ejemplo `https://foodies.tudominio.com`. El navegador usa un único dominio: frontend y `/api/*`. Las imágenes se compilan desde el repositorio; no se requiere un registry de contenedores.
+Crear dos aplicaciones desde `https://github.com/MattyHeartless/Foodies.git`, rama `main`, con build pack **Dockerfile**. No seleccionar Docker Compose. Los Dockerfiles existentes sirven por separado; Compose queda como alternativa local.
 
-## 1. Publicar el commit y preparar el servidor
+## Recursos
 
-En el equipo de desarrollo, después del commit:
+| Campo | API | Frontend |
+| --- | --- | --- |
+| Base Directory / contexto | `/` | `/` |
+| Dockerfile Location | `/backend/Foodies.Api/Dockerfile` | `/frontend/Dockerfile` |
+| Ports Exposes | `8080` | `3000` |
+| Dominio de ejemplo | `https://api.foodies.tudominio.com` | `https://foodies.tudominio.com` |
+| Réplicas iniciales | 1 | 1 |
 
-```bash
-git push origin main
-```
+Ambos builds necesitan el contexto en la raíz. Conservar los comandos de arranque y healthchecks de los Dockerfiles. Coolify proporciona el proxy HTTPS; no hacen falta mapeos de puertos al anfitrión.
 
-En el servidor, clonar el repositorio (o actualizar una copia existente con `git pull --ff-only`):
-
-```bash
-git clone https://github.com/MattyHeartless/Foodies.git
-cd Foodies
-cp .env.example .env
-cp .env.api.example .env.api
-```
-
-Copiar las plantillas solo la primera vez, para no sobrescribir configuraciones existentes. Los comandos del servidor asumen una shell Linux. Ninguno de los archivos con valores reales se sube a Git.
-
-## 2. Variables de Compose y frontend
-
-Archivo `.env` en la raíz:
-
-```dotenv
-FOODIES_WEB_PORT=3003
-FOODIES_API_PORT=5089
-FOODIES_API_ORIGIN=http://api:8080
-```
-
-Los puertos son del anfitrión y se publican únicamente en 127.0.0.1. Dentro de Docker, web escucha en 3000 y api en 8080. `FOODIES_API_ORIGIN` se pasa al build del frontend: no es una variable dinámica de un contenedor ya compilado. Si cambia, reconstruir web. `PORT=3000`, `HOSTNAME=0.0.0.0`, `NODE_ENV=production`, `FOODIES_OUTPUT=standalone` y la desactivación de la redirección local se configuran en el Dockerfile y no necesitan credenciales ni valores adicionales.
-
-## 3. Variables de la API
-
-Archivo `.env.api`, sin comillas envolventes (Compose usa formato raw):
+## Variables de API: runtime, sin disponibilidad durante build
 
 ```dotenv
 ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_HTTP_PORTS=8080
 PublicOrigin=https://foodies.tudominio.com
-AllowedHosts=foodies.tudominio.com;api;localhost;127.0.0.1
+AllowedHosts=foodies.tudominio.com;api.foodies.tudominio.com;localhost;127.0.0.1
 ConnectionStrings__Foodies=Server=SERVIDOR_SQL,1433;Database=Foodies;User ID=USUARIO_SQL;Password=REEMPLAZAR;Encrypt=True;TrustServerCertificate=False;
 Google__ClientId=REEMPLAZAR
 Google__ClientSecret=REEMPLAZAR
@@ -54,73 +34,73 @@ Media__StoragePath=/data/foodies/media
 DataProtection__KeyPath=/data/foodies/keys
 ```
 
-Usar la conexión y la configuración TLS del SQL Server de destino. Para SQL Server en el anfitrión de Docker, el servidor es `host.docker.internal,1433`; `localhost` apunta a la propia API. Si SQL está en otro contenedor de la misma red, usar su nombre de servicio. Las migraciones solo aceptan nombres de base que comiencen por Foodies. No usar la base contribuciones.
+PublicOrigin es el dominio del **frontend**, sin barra final. Sustituir los ejemplos por los valores privados de producción en Coolify. SQL debe ser accesible desde el contenedor: localhost apunta a la propia API. Si SQL está en Docker, compartir red y usar su nombre DNS real. No asumir que host.docker.internal existe en Linux sin configurar el host gateway. Ajustar TLS al certificado del SQL de destino. Las migraciones solo admiten bases cuyo nombre comience por Foodies; no usar contribuciones.
 
-`PublicOrigin` es el dominio público del frontend, sin ruta ni barra final; no es `http://api:8080`. `AllowedHosts` conserva api y los hosts de loopback para el proxy interno y el healthcheck. Google, SQL y SMS se configuran solamente en la API. Las credenciales reales existentes se trasladan por un canal privado, no desde el repositorio público.
+## Volúmenes de API
 
-## 4. Datos existentes y volúmenes
+En Persistent Storage agregar:
 
-Si se quieren conservar las tiendas, cuentas y pedidos del entorno actual, restaurar un respaldo de la base Foodies en SQL Server de destino antes de ejecutar migraciones. En una base nueva, Production crea el esquema sin cargar datos de demostración.
+| Nombre sugerido | Destination Path |
+| --- | --- |
+| foodies-media | `/data/foodies/media` |
+| foodies-keys | `/data/foodies/keys` |
 
-Los volúmenes `foodies_media` y `foodies_keys` los crea Compose en el primer arranque, con los directorios preparados para el usuario app de la API. El primero conserva imágenes; el segundo, claves de cookies, CSRF y OAuth. Si se migran imágenes locales, copiar el contenido de `backend/Foodies.Api/App_Data/media` a `/data/foodies/media` en el volumen, conservando `stores/{id}/{archivo}` y los permisos de escritura para UID 1654. Las rutas SQL y los archivos deben corresponder al mismo respaldo de tiendas. El frontend no guarda las imágenes subidas en su propia imagen Docker.
+El primero guarda portadas; el segundo las claves de cookies, CSRF y OAuth. La API corre como UID 1654: comprobar escritura en ambos montajes. Los bind mounts o datos copiados necesitan permisos compatibles. Conservarlos en actualizaciones y respaldarlos junto con SQL. El frontend no necesita volumen.
 
-Conservar ambos volúmenes en actualizaciones, respaldarlos junto a SQL y no ejecutar `docker compose down -v` si se quieren mantener los datos. No es necesario aplicar además el antiguo fragmento compose.media.example.yaml: el Compose conjunto ya declara los volúmenes.
+Para conservar datos locales, restaurar la base Foodies y copiar el contenido de `backend/Foodies.Api/App_Data/media` al volumen, conservando `stores/{id}/{archivo}` y sus permisos. Las referencias de SQL y los archivos deben corresponder al mismo respaldo.
 
-## 5. Construcción, migraciones y arranque
+## Variables de frontend
 
-```bash
-docker compose config --quiet
-docker compose build
-docker compose run --rm api --migrate
-docker compose up -d
-docker compose ps
+Configurar como **disponible durante build**:
+
+```dotenv
+API_ORIGIN=https://api.foodies.tudominio.com
 ```
 
-Web espera a que la API esté saludable; el healthcheck de API comprueba SQL Server. El frontend se comprueba por HTTP en `/`. Para diagnóstico:
+El Dockerfile declara y consume ARG API_ORIGIN. Si la versión de Coolify muestra la opción Advanced > Build > Build arguments, seleccionar Managed manually in Dockerfile. Cambiar esta variable requiere reconstruir el frontend. El valor no lleva /api ni barra final.
 
-```bash
-docker compose logs --tail 100 api web
-curl --fail http://127.0.0.1:5089/api/v1/health
-curl --fail http://127.0.0.1:3003/api/v1/health
-```
+Esta guía utiliza el dominio HTTPS de API como destino estable del proxy Next.js. El navegador sigue llamando a `/api/*` del frontend, sin cambios de CORS. Como alternativa, ambos recursos pueden compartir una red Docker y usar `http://ALIAS_REAL_API:8080`: comprobar DNS/conectividad y añadir ese alias a AllowedHosts. No usar una IP efímera ni asumir que el alias api existe.
 
-Mantener inicialmente `Sms__Enabled=false` mientras se revisan datos restaurados y la cola de notificaciones, pues los avisos pendientes se procesan al habilitar el gateway.
+PORT=3000, HOSTNAME=0.0.0.0, NODE_ENV=production, standalone y la desactivación de la redirección local ya están definidos en el Dockerfile. El frontend no recibe secretos de SQL, Google ni SMS. FOODIES_WEB_PORT, FOODIES_API_PORT y FOODIES_API_ORIGIN pertenecen al Compose alternativo y no se necesitan aquí.
 
-## 6. Dominio, HTTPS y Google
+## Orden de publicación
 
-Apuntar el dominio al servidor y configurar el proxy HTTPS existente hacia `127.0.0.1:3003` si el proxy corre en el anfitrión. Si el proxy está en Docker, compartir red con Foodies y usar `web:3000`. No exponer directamente los puertos internos ni enviar el tráfico de Google a api:8080 desde el navegador.
+1. Publicar los commits con `git push origin main` y conectar el repositorio en ambos recursos.
+2. Preparar DNS, SQL, variables y volúmenes. Desplegar API primero con SMS deshabilitado.
+3. Aplicar migraciones explícitamente. En la terminal del contenedor API, desde `/app`:
 
-El proxy debe admitir solicitudes de al menos 6 MB para las imágenes de hasta 5 MB más multipart, y conservar cookies y redirecciones. Para eventos de cocina, no almacenar en búfer las respuestas `text/event-stream`; por ejemplo, en Nginx configurar el límite de cuerpo y respetar `X-Accel-Buffering: no` que envía la API. Foodies funciona por HTTPS en Production, incluidas las cookies Secure.
+   ```sh
+   dotnet Foodies.Api.dll --migrate
+   ```
 
-En el cliente OAuth web de Google agregar exactamente:
+   En una base vacía, el healthcheck puede fallar hasta migrar. Si Coolify retira el contenedor antes de abrir terminal, ejecutar ese comando como trabajo puntual con la imagen nueva y sus mismas variables y volúmenes desde el servidor. No dejar --migrate como arranque permanente: termina sin servir HTTP. Production crea el esquema sin datos demo.
 
-- Origen autorizado: `https://foodies.tudominio.com`.
-- Redirección autorizada: `https://foodies.tudominio.com/api/v1/auth/google/callback`.
+4. Comprobar `https://api.foodies.tudominio.com/api/v1/health` y conexión SQL. Desplegar frontend con API_ORIGIN y comprobar también `https://foodies.tudominio.com/api/v1/health`.
+5. Configurar Google y probar login. Si no se restauró un administrador, añadir temporalmente el secreto runtime FOODIES_PLATFORM_PASSWORD en Coolify, redesplegar API y ejecutar en su terminal:
 
-El JSON descargado no cambia automáticamente por actualizar el repositorio. Configurar en `.env.api` el Client ID y secreto del cliente OAuth correcto. Verificar que la audiencia/publicación de Google permita las cuentas que usarán el piloto. Referencia: [OAuth para aplicaciones web de Google](https://developers.google.com/identity/protocols/oauth2/web-server).
+   ```sh
+   dotnet Foodies.Api.dll --operator platform-admin admin@tudominio.com "Administrador"
+   ```
 
-## 7. Primer administrador y activación
+   Quitar la variable temporal y redesplegar tras provisionar la cuenta.
 
-Si no se restauró una cuenta de plataforma, provisionar una. En una shell del servidor:
+6. Revisar cola SMS restaurada y teléfono de avisos de cada tienda. Activar Sms__Enabled=true, redesplegar API y probar PIN, pedido nuevo a cocina, listo al cliente y cancelación al cliente. Comprobar recepción real y mensajes de exactamente 180 caracteres.
 
-```bash
-read -s -p 'Contraseña del administrador: ' FOODIES_PLATFORM_PASSWORD
-echo
-export FOODIES_PLATFORM_PASSWORD
-docker compose run --rm -e FOODIES_PLATFORM_PASSWORD api --operator platform-admin admin@tudominio.com "Administrador"
-unset FOODIES_PLATFORM_PASSWORD
-```
+Las migraciones no se ejecutan automáticamente al arrancar. Para actualizaciones, respaldar primero y ejecutar las migraciones de la imagen nueva una vez, coordinando tráfico cuando cambie el esquema. El pre-deployment de Coolify se omite en el primer despliegue y usa el contenedor anterior en actualizaciones. El post-deployment usa el nuevo, pero su fallo no cambia el estado exitoso del despliegue: revisar resultado y salud si se automatiza ahí.
 
-No poner el valor de esa contraseña en la línea de comandos ni en Git. La cuenta de plataforma es independiente de Google; las cuentas de encargado/cocina se vinculan desde Responsables después del primer login Google de cada persona.
+## Google y proxy
 
-Validar inicio de sesión Google, alta/asignación de tienda, carga de portada, teléfono/PIN y flujo de pedido desde móvil. Configurar el celular de avisos por tienda. Cuando el gateway y la cola estén listos, cambiar `Sms__Enabled=true` y recrear API:
+Configurar en el cliente OAuth web correcto:
 
-```bash
-docker compose up -d --force-recreate api
-```
+- Origen: `https://foodies.tudominio.com`.
+- Callback: `https://foodies.tudominio.com/api/v1/auth/google/callback`.
 
-Probar un pedido nuevo (aviso a cocina), listo (aviso al cliente) y una cancelación antes de Listo (aviso al cliente). Verificar entrega real al celular; los textos de pedidos tienen exactamente 180 caracteres.
+El callback va al frontend, que lo reenvía a API. PublicOrigin debe coincidir. Conservar las URLs locales si se seguirá desarrollando localmente.
 
-## Actualizaciones
+Permitir solicitudes de al menos 6 MB en ambos proxies para las imágenes de hasta 5 MB más multipart, conservar cookies/redirecciones y evitar buffering de text/event-stream para cocina. Validar desde móvil login, portada, perfil y flujo de pedidos; los healthchecks no sustituyen esas pruebas.
 
-Antes de actualizar, respaldar SQL y los dos volúmenes y revisar las migraciones del commit. Después de traer el nuevo commit, reconstruir, aplicar migraciones una vez y recrear los servicios. Cambios de variables de API requieren recreación del contenedor; cambios de API_ORIGIN requieren además recompilar web. Una actualización con migraciones no se revierte únicamente volviendo a la imagen anterior: coordinar cualquier restauración con el respaldo SQL.
+## Referencias
+
+- [Dockerfile, build arguments y comandos de despliegue en Coolify](https://coolify.io/docs/applications/builds/dockerfile).
+- [Almacenamiento persistente en Coolify](https://coolify.io/docs/applications/configuration/persistent-storage).
+- [OAuth web de Google](https://developers.google.com/identity/protocols/oauth2/web-server).
