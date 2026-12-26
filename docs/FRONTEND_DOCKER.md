@@ -64,3 +64,7 @@ Referencias: [salida standalone de Next.js](https://nextjs.org/docs/app/api-refe
 Imagen `foodies-web:local` construida y ejecutada como UID 1000 junto a `foodies-api:local` en una red Docker de prueba, con SQL Server del anfitrión. Se comprobaron HTML, estáticos de Next, favicon, iconos, PNG público, healthcheck, consulta real de tiendas, ausencia de la redirección local, cookies y validación CSRF a través del proxy, inicio OAuth con callback y cookie de correlación, y descarga de una imagen desde el volumen de la API. El navegador cargó las dos tiendas en 390 px sin desbordamiento. Pasaron las 9 pruebas de movimiento y las 6 de horarios; Compose validó sin errores. La configuración de desarrollo mantiene su redirección original.
 
 La prueba de OAuth comprueba la solicitud inicial con datos de prueba, no el login completo con una cuenta de Google. No se enviaron SMS, no se crearon pedidos ni se modificaron datos comerciales. Los contenedores, red y volúmenes temporales se eliminaron; las imágenes locales permanecen disponibles. No se publicó en un servidor remoto.
+
+## Google Analytics
+
+`NEXT_PUBLIC_GA_ID` es un argumento de **build** (en Coolify, marcarlo como variable de build) con el ID de medición `G-…`; al cambiarlo hay que reconstruir web. Vacío, no se carga nada. No se miden `/admin` ni `/plataforma`. Eventos: `add_to_cart`, `begin_checkout`, `purchase` (pedido solicitado; se paga al recoger), `phone_code_requested` y `phone_verified`. No se envían teléfonos, correos, nombres ni notas.

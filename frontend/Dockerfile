@@ -12,6 +12,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     LOCAL_CANONICAL_ORIGIN=""
 ARG API_ORIGIN=http://api:8080
 ENV API_ORIGIN=$API_ORIGIN
+# Google Analytics measurement ID. Empty means no analytics.
+ARG NEXT_PUBLIC_GA_ID=
+ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY frontend/ ./
 RUN npm run build
