@@ -40,3 +40,4 @@
 @media(max-width:600px){.brand>.brand-mark,.brand>span>.brand-mark{width:23px;height:26px}.section-top h2 .brand-mark{width:20px;height:22px;margin-left:6px}}
 
 .cart-item{flex-wrap:wrap}.cart-note{flex-basis:100%;width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:12px}@media(hover:none){.cart-note{font-size:16px}}.item-note{display:block;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.consent{position:fixed;z-index:60;left:16px;right:16px;bottom:16px;max-width:620px;margin:0 auto;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #263b2e26;font-size:13px}.consent p{flex:1 1 260px;margin:0}.consent a{text-decoration:underline}.consent>div{display:flex;gap:8px}.privacy h2{font-size:17px;margin-top:22px}.privacy h2:first-child{margin-top:0}

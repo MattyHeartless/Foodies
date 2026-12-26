@@ -67,4 +67,4 @@ La prueba de OAuth comprueba la solicitud inicial con datos de prueba, no el log
 
 ## Google Analytics
 
-`NEXT_PUBLIC_GA_ID` es un argumento de **build** (en Coolify, marcarlo como variable de build) con el ID de medición `G-…`; al cambiarlo hay que reconstruir web. Vacío, no se carga nada. No se miden `/admin` ni `/plataforma`. Eventos: `add_to_cart`, `begin_checkout`, `purchase` (pedido solicitado; se paga al recoger), `phone_code_requested` y `phone_verified`. No se envían teléfonos, correos, nombres ni notas.
+`NEXT_PUBLIC_GA_ID` es un argumento de **build** (en Coolify, marcarlo como variable de build) con el ID de medición `G-…`; al cambiarlo hay que reconstruir web. Vacío, no se carga nada. Solo se carga si la persona acepta el aviso de cookies (ver `/privacidad`). No se miden `/admin` ni `/plataforma`. Eventos: `add_to_cart`, `begin_checkout`, `purchase` (pedido solicitado; se paga al recoger), `phone_code_requested` y `phone_verified`. No se envían teléfonos, correos, nombres ni notas.
