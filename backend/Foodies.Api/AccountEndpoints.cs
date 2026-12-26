@@ -39,7 +39,7 @@ public static partial class AccountEndpoints {
             var code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6"); var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var record = new PhoneCode { UserId = uid, PhoneE164 = input.PhoneE164, Salt = salt, CodeHash = Rules.Hash(salt + code), ExpiresAt = now.AddMinutes(5) };
             db.PhoneCodes.Add(record); await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
-            try { await sms.Send(input.PhoneE164, SmsMessages.Verification(code), record.Id.ToString(), ct); }
+            try { await sms.Send(input.PhoneE164, SmsMessages.Verification(code), ct); }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new ApiError(502, "sms_failed", "No se pudo confirmar el envío. Espera un minuto antes de reintentar."); }
             return Results.Ok(new { expiresAt = record.ExpiresAt });
         }).RequireRateLimiting("sensitive");

@@ -22,7 +22,7 @@ builder.Services.AddDbContext<FoodiesDb>(o => o.UseSqlServer(builder.Configurati
 builder.Services.AddScoped<OrderService>(); builder.Services.AddSingleton<EventHub>();
 builder.Services.AddSingleton<PhonePolicy>();
 builder.Services.AddSingleton<MediaStorage>();
-builder.Services.AddHttpClient<ISmsGateway, HttpSmsGateway>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<ISmsGateway, AltiriaSmsGateway>(c => c.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHostedService<SmsWorker>();
 builder.Services.AddAntiforgery(o => { o.HeaderName = "X-CSRF-TOKEN"; o.Cookie.Name = "foodies.csrf"; o.Cookie.SameSite = SameSiteMode.Lax; o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; });
 var auth = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => {

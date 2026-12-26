@@ -19,7 +19,7 @@ public sealed class SqlFactory(string environment = "Development", string? publi
   var connection=new SqlConnectionStringBuilder(local.GetConnectionString("Foodies")??throw new Exception("Configure ConnectionStrings__Foodies or appsettings.Local.json to run SQL integration tests.")){InitialCatalog="Foodies_Tests"};
   builder.UseEnvironment(environment).UseContentRoot(Path.Combine(Root,"backend","Foodies.Api"));
   builder.ConfigureAppConfiguration((_,c)=>{
-   var values=new Dictionary<string,string?>{{"Media:StoragePath",Path.Combine(Root,".runtime","test-media")},{"ConnectionStrings:Foodies",connection.ConnectionString},{"DevelopmentAccess:Enabled","true"},{"Sms:Enabled",smsEnabled.ToString()},{"Sms:Username",""},{"Sms:Password",""},{"PhoneVerification:AllowUnverifiedOrders",allowUnverified.ToString()}};
+   var values=new Dictionary<string,string?>{{"Media:StoragePath",Path.Combine(Root,".runtime","test-media")},{"ConnectionStrings:Foodies",connection.ConnectionString},{"DevelopmentAccess:Enabled","true"},{"Sms:Enabled",smsEnabled.ToString()},{"Sms:ApiKey",""},{"PhoneVerification:AllowUnverifiedOrders",allowUnverified.ToString()}};
    if(publicOrigin is not null){values["PublicOrigin"]=publicOrigin;values["AllowedHosts"]=new Uri(publicOrigin).Host;}
    if(configureGoogle){values["Google:ClientId"]="test-client-id";values["Google:ClientSecret"]="test-secret-only";}
    c.AddInMemoryCollection(values);
