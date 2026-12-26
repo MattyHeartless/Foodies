@@ -404,6 +404,13 @@
                   "multipleOf": 0.01,
                   "minimum": 0,
                   "maximum": 100000
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
                 }
               },
               "required": [
@@ -441,6 +448,13 @@
           "lineTotal": {
             "type": "number",
             "multipleOf": 0.01
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
           }
         },
         "required": [
@@ -448,7 +462,8 @@
           "nameSnapshot",
           "unitPriceSnapshot",
           "quantity",
-          "lineTotal"
+          "lineTotal",
+          "note"
         ]
       },
       "OrderHistory": {

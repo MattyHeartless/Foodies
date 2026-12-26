@@ -1,5 +1,5 @@
 namespace Foodies.Api;
-public record OrderLineInput(Guid DishId, int Quantity, decimal ExpectedUnitPrice);
+public record OrderLineInput(Guid DishId, int Quantity, decimal ExpectedUnitPrice, string? Note = null);
 public record PlaceOrderInput(Guid StoreId, List<OrderLineInput> Items);
 public record PhoneInput(string PhoneE164);
 public record VerifyInput(string Code);
