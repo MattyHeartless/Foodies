@@ -45,9 +45,9 @@ ConnectionStrings__Foodies=Server=SERVIDOR_SQL,1433;Database=Foodies;User ID=USU
 Google__ClientId=REEMPLAZAR
 Google__ClientSecret=REEMPLAZAR
 Sms__Enabled=false
-Sms__Endpoint=https://api.sms-gate.app/3rdparty/v1/messages
-Sms__Username=REEMPLAZAR
-Sms__Password=REEMPLAZAR
+Sms__Endpoint=https://api.altiria.com/api/rest/sms
+Sms__ApiKey=REEMPLAZAR
+Sms__From=Foodies
 DevelopmentAccess__Enabled=false
 PhoneVerification__AllowUnverifiedOrders=false
 Media__StoragePath=/data/foodies/media
@@ -84,6 +84,8 @@ curl --fail http://127.0.0.1:5089/api/v1/health
 curl --fail http://127.0.0.1:3003/api/v1/health
 ```
 
+Altiria solo acepta peticiones desde las IP registradas en la cuenta: registrar la IP pública de salida del servidor de la API.
+
 Mantener inicialmente `Sms__Enabled=false` mientras se revisan datos restaurados y la cola de notificaciones, pues los avisos pendientes se procesan al habilitar el gateway.
 
 ## 6. Dominio, HTTPS y Google
@@ -119,7 +121,7 @@ Validar inicio de sesión Google, alta/asignación de tienda, carga de portada, 
 docker compose up -d --force-recreate api
 ```
 
-Probar un pedido nuevo (aviso a cocina), listo (aviso al cliente) y una cancelación antes de Listo (aviso al cliente). Verificar entrega real al celular; los textos de pedidos tienen exactamente 180 caracteres.
+Probar un pedido nuevo (aviso a cocina), listo (aviso al cliente) y una cancelación antes de Listo (aviso al cliente). Verificar entrega real al celular; cada texto cabe en un solo SMS (máximo 160 caracteres).
 
 ## Actualizaciones
 
