@@ -19,7 +19,7 @@ public sealed class SqlFactory(string environment = "Development", string? publi
   var connection=new SqlConnectionStringBuilder(local.GetConnectionString("Foodies")??throw new Exception("Configure ConnectionStrings__Foodies or appsettings.Local.json to run SQL integration tests.")){InitialCatalog="Foodies_Tests"};
   builder.UseEnvironment(environment).UseContentRoot(Path.Combine(Root,"backend","Foodies.Api"));
   builder.ConfigureAppConfiguration((_,c)=>{
-   var values=new Dictionary<string,string?>{{"Media:StoragePath",Path.Combine(Root,".runtime","test-media")},{"ConnectionStrings:Foodies",connection.ConnectionString},{"DevelopmentAccess:Enabled","true"},{"Sms:Enabled",smsEnabled.ToString()},{"Sms:Username",""},{"Sms:Password",""},{"PhoneVerification:AllowUnverifiedOrders",allowUnverified.ToString()}};
+   var values=new Dictionary<string,string?>{{"Media:StoragePath",Path.Combine(Root,".runtime","test-media")},{"ConnectionStrings:Foodies",connection.ConnectionString},{"DevelopmentAccess:Enabled","true"},{"Sms:Enabled",smsEnabled.ToString()},{"Sms:ApiKey",""},{"PhoneVerification:AllowUnverifiedOrders",allowUnverified.ToString()}};
    if(publicOrigin is not null){values["PublicOrigin"]=publicOrigin;values["AllowedHosts"]=new Uri(publicOrigin).Host;}
    if(configureGoogle){values["Google:ClientId"]="test-client-id";values["Google:ClientSecret"]="test-secret-only";}
    c.AddInMemoryCollection(values);
@@ -61,6 +61,19 @@ public class ApiTests : IAsyncLifetime {
   Assert.Equal(OrderStatus.Entregado,order.Status);Assert.Equal(100,order.Total);Assert.Equal("Bowl original",order.Items.Single().NameSnapshot);Assert.Equal(100,order.Items.Single().UnitPriceSnapshot);Assert.Equal(5,order.History.Count);Assert.Single(await db.SmsDeliveries.Where(x=>x.OrderId==id).ToListAsync());Assert.Equal(16,order.EstimatedPreparationSnapshotMin);
  }
  [Fact] public async Task Concurrent_confirmations_create_exactly_one_order_and_conflicting_payload_fails(){var key=Guid.NewGuid().ToString();var responses=await Task.WhenAll(Enumerable.Range(0,6).Select(_=>Place(key)));Assert.All(responses,r=>Assert.Equal(HttpStatusCode.Created,r.StatusCode));var ids=new List<Guid>();foreach(var r in responses)ids.Add((await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());Assert.Single(ids.Distinct());Assert.Equal(HttpStatusCode.Conflict,(await Place(key,quantity:2)).StatusCode);}
+ [Fact] public async Task Dish_note_is_trimmed_returned_limited_and_part_of_idempotency() {
+  var key=Guid.NewGuid().ToString();
+  async Task<HttpResponseMessage> Send(string note,string k){
+   var csrf=(await customer.GetFromJsonAsync<JsonElement>("/api/v1/auth/session")).GetProperty("csrfToken").GetString();
+   using var request=new HttpRequestMessage(HttpMethod.Post,"/api/v1/orders"){Content=JsonContent.Create(new{storeId,items=new[]{new{dishId,quantity=1,expectedUnitPrice=100m,note}}})};
+   request.Headers.Add("X-CSRF-TOKEN",csrf);request.Headers.Add("Idempotency-Key",k);return await customer.SendAsync(request);
+  }
+  var first=await Send("  sin chile  ",key);Assert.Equal(HttpStatusCode.Created,first.StatusCode);
+  Assert.Equal("sin chile",(await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items")[0].GetProperty("note").GetString());
+  Assert.Equal(HttpStatusCode.Created,(await Send("sin chile",key)).StatusCode);
+  Assert.Equal(HttpStatusCode.Conflict,(await Send("con chile",key)).StatusCode);
+  Assert.Equal(HttpStatusCode.BadRequest,(await Send(new string('a',201),Guid.NewGuid().ToString())).StatusCode);
+ }
  [Fact] public async Task Concurrent_acceptance_does_not_duplicate_history(){var id=await NewOrder();var results=await Task.WhenAll(Transition(id,"accept"),Transition(id,"accept"));Assert.All(results,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));using var scope=factory.Services.CreateScope();var db=scope.ServiceProvider.GetRequiredService<FoodiesDb>();Assert.Equal(2,(await db.Orders.Include(x=>x.History).SingleAsync(x=>x.Id==id)).History.Count);}
  [Fact] public async Task Server_revalidates_prices_stock_minimum_hours_phone_and_store(){
   Assert.Equal(HttpStatusCode.Conflict,(await Place(price:99)).StatusCode);

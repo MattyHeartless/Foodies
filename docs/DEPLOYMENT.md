@@ -25,9 +25,9 @@ ConnectionStrings__Foodies=Server=SERVIDOR_SQL,1433;Database=Foodies;User ID=USU
 Google__ClientId=REEMPLAZAR
 Google__ClientSecret=REEMPLAZAR
 Sms__Enabled=false
-Sms__Endpoint=https://api.sms-gate.app/3rdparty/v1/messages
-Sms__Username=REEMPLAZAR
-Sms__Password=REEMPLAZAR
+Sms__Endpoint=https://api.altiria.com/api/rest/sms
+Sms__ApiKey=REEMPLAZAR
+Sms__From=Foodies
 DevelopmentAccess__Enabled=false
 PhoneVerification__AllowUnverifiedOrders=false
 Media__StoragePath=/data/foodies/media
@@ -63,6 +63,10 @@ Esta guía utiliza el dominio HTTPS de API como destino estable del proxy Next.j
 
 PORT=3000, HOSTNAME=0.0.0.0, NODE_ENV=production, standalone y la desactivación de la redirección local ya están definidos en el Dockerfile. El frontend no recibe secretos de SQL, Google ni SMS. FOODIES_WEB_PORT, FOODIES_API_PORT y FOODIES_API_ORIGIN pertenecen al Compose alternativo y no se necesitan aquí.
 
+Altiria solo acepta peticiones desde las IP registradas en la cuenta: registrar la IP pública de salida del servidor de la API.
+
+Mantener inicialmente `Sms__Enabled=false` mientras se revisan datos restaurados y la cola de notificaciones, pues los avisos pendientes se procesan al habilitar el gateway.
+
 ## Orden de publicación
 
 1. Publicar los commits con `git push origin main` y conectar el repositorio en ambos recursos.
@@ -84,7 +88,7 @@ PORT=3000, HOSTNAME=0.0.0.0, NODE_ENV=production, standalone y la desactivación
 
    Quitar la variable temporal y redesplegar tras provisionar la cuenta.
 
-6. Revisar cola SMS restaurada y teléfono de avisos de cada tienda. Activar Sms__Enabled=true, redesplegar API y probar PIN, pedido nuevo a cocina, listo al cliente y cancelación al cliente. Comprobar recepción real y mensajes de exactamente 180 caracteres.
+6. Revisar cola SMS restaurada y teléfono de avisos de cada tienda. Activar Sms__Enabled=true, redesplegar API y probar PIN, pedido nuevo a cocina, listo al cliente y cancelación al cliente (antes de Listo). Verificar entrega real al celular; cada texto cabe en un solo SMS (máximo 160 caracteres).
 
 Las migraciones no se ejecutan automáticamente al arrancar. Para actualizaciones, respaldar primero y ejecutar las migraciones de la imagen nueva una vez, coordinando tráfico cuando cambie el esquema. El pre-deployment de Coolify se omite en el primer despliegue y usa el contenedor anterior en actualizaciones. El post-deployment usa el nuevo, pero su fallo no cambia el estado exitoso del despliegue: revisar resultado y salud si se automatiza ahí.
 

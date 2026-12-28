@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, CheckCheck, ChevronDown, Clock3, Mail, MessageSquare, Pencil, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
+import { track } from '@/lib/analytics';
 import { AuthGate, useApp } from '@/components/core';
 import styles from './profile.module.css';
 
@@ -59,7 +60,7 @@ function ProfileContent() {
         await refresh(); notify('Número guardado sin verificar.');
       } else {
         await api('/me/phone-verifications', { method:'POST', body:JSON.stringify({ phoneE164 }) });
-        setCode(''); setSentTo(phoneE164); setCooldown(60);
+        setCode(''); setSentTo(phoneE164); setCooldown(60); track('phone_code_requested');
       }
     } catch (error) { setPhoneError((error as Error).message); } finally { setBusy(null); }
   }
@@ -67,7 +68,7 @@ function ProfileContent() {
     setBusy('confirm'); setPhoneError('');
     try {
       await api('/me/phone-verifications/confirm', { method:'POST', body:JSON.stringify({ code }) });
-      await refresh(); setSentTo(''); setCode(''); setEditingPhone(false); notify('Tu número está verificado.');
+      await refresh(); setSentTo(''); setCode(''); setEditingPhone(false); notify('Tu número está verificado.'); track('phone_verified');
     } catch (error) { setPhoneError((error as Error).message); } finally { setBusy(null); }
   }
   function changeNumber() { setSentTo(''); setCode(''); setPhoneError(''); setEditingPhone(true); requestAnimationFrame(() => phoneInput.current?.focus()); }

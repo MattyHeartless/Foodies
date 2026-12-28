@@ -5,7 +5,9 @@ public class OrderService(FoodiesDb db, EventHub events, PhonePolicy phonePolicy
         if (string.IsNullOrWhiteSpace(key) || key.Length > 100) throw new ApiError(400, "idempotency_required", "Envía Idempotency-Key (1 a 100 caracteres).");
         if (input.Items is null || input.Items.Count is < 1 or > 30 || input.Items.Any(x => x.Quantity is < 1 or > 50 || x.ExpectedUnitPrice < 0 || x.ExpectedUnitPrice > 100000 || decimal.Round(x.ExpectedUnitPrice, 2) != x.ExpectedUnitPrice) || input.Items.Select(x => x.DishId).Distinct().Count() != input.Items.Count)
             throw new ApiError(400, "invalid_cart", "El carrito debe contener entre 1 y 30 platillos distintos, con cantidades de 1 a 50.");
-        var fingerprint = Rules.Hash(input.StoreId + ":" + string.Join(";", input.Items.OrderBy(x => x.DishId).Select(x => FormattableString.Invariant($"{x.DishId}:{x.Quantity}:{x.ExpectedUnitPrice:F2}"))));
+        if (input.Items.Any(x => x.Note?.Trim().Length > 200)) throw new ApiError(400, "note_too_long", "La nota de cada platillo admite hasta 200 caracteres.");
+        static string? Clean(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        var fingerprint = Rules.Hash(input.StoreId + ":" + string.Join(";", input.Items.OrderBy(x => x.DishId).Select(x => FormattableString.Invariant($"{x.DishId}:{x.Quantity}:{x.ExpectedUnitPrice:F2}") + (Clean(x.Note) is { } note ? ":" + Rules.Hash(note) : ""))));
         await using var tx = await DbLocks.Begin(db, "foodies:user:" + userId, ct);
         var existing = await db.Orders.Include(x => x.Items).Include(x => x.History).SingleOrDefaultAsync(x => x.CustomerUserId == userId && x.IdempotencyKey == key, ct);
         if (existing is not null) {
@@ -22,7 +24,7 @@ public class OrderService(FoodiesDb db, EventHub events, PhonePolicy phonePolicy
         if (dishes.Count != ids.Length) throw new ApiError(409, "unavailable", "Hay platillos agotados o inactivos. Revisa el carrito.");
         if (input.Items.Any(x => dishes.Single(d => d.Id == x.DishId).Price != x.ExpectedUnitPrice)) throw new ApiError(409, "price_changed", "Cambió el precio de un platillo. Revisa los precios actuales antes de confirmar.");
         var order = new Order { CustomerUserId = userId, StoreId = store.Id, IdempotencyKey = key, RequestHash = fingerprint };
-        order.Items = input.Items.Select(x => { var dish = dishes.Single(d => d.Id == x.DishId); return new OrderItem { DishId = dish.Id, NameSnapshot = dish.Name, UnitPriceSnapshot = dish.Price, Quantity = x.Quantity, LineTotal = dish.Price * x.Quantity }; }).ToList();
+        order.Items = input.Items.Select(x => { var dish = dishes.Single(d => d.Id == x.DishId); return new OrderItem { DishId = dish.Id, NameSnapshot = dish.Name, UnitPriceSnapshot = dish.Price, Quantity = x.Quantity, LineTotal = dish.Price * x.Quantity, Note = Clean(x.Note) }; }).ToList();
         order.Total = order.Items.Sum(x => x.LineTotal);
         if (order.Total < store.MinimumOrderAmount) throw new ApiError(422, "minimum_not_met", $"El mínimo de la tienda es {store.MinimumOrderAmount:0.00} MXN.");
         order.History.Add(new() { NewStatus = OrderStatus.Pendiente, ChangedByUserId = userId });
@@ -60,7 +62,7 @@ public class OrderService(FoodiesDb db, EventHub events, PhonePolicy phonePolicy
     public static object View(Order o, string? storeName = null) => new {
         o.Id, o.StoreId, StoreName = storeName, o.PublicCode, o.Status, o.Total, o.CreatedAt, o.AcceptedAt, o.ReadyAt, o.DeliveredAt,
         o.EstimatedPreparationSnapshotMin, o.ActiveOrdersAheadSnapshot,
-        Items = o.Items.Select(x => new { x.DishId, x.NameSnapshot, x.UnitPriceSnapshot, x.Quantity, x.LineTotal }),
+        Items = o.Items.Select(x => new { x.DishId, x.NameSnapshot, x.UnitPriceSnapshot, x.Quantity, x.LineTotal, x.Note }),
         History = o.History.OrderBy(x => x.ChangedAt).Select(x => new { x.PreviousStatus, x.NewStatus, x.Reason, x.ChangedAt })
     };
 }
