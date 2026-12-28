@@ -17,6 +17,8 @@ public static class AdminEndpoints {
             await Access.Store(ctx, db, storeId, true);
             return Results.Ok(await media.Upload(storeId, ctx.Request, ct));
         });
+        // Same access as creating or editing a dish (group filter above).
+        admin.MapPost("/dish-image", async (Guid storeId, HttpContext ctx, MediaStorage media, CancellationToken ct) => Results.Ok(await media.Upload(storeId, ctx.Request, ct)));
         foreach (var (action, status) in new[] { ("accept", OrderStatus.Aceptado), ("start-preparation", OrderStatus.EnPreparacion), ("ready", OrderStatus.Listo), ("delivered", OrderStatus.Entregado) }) {
             admin.MapPost("/orders/{orderId:guid}/" + action, async (Guid storeId, Guid orderId, HttpContext ctx, OrderService service, CancellationToken ct) => Results.Ok(OrderService.View(await service.Transition(storeId, orderId, Access.UserId(ctx), status, null, ct))));
         }
@@ -94,7 +96,8 @@ public static class AdminEndpoints {
     static async Task ValidateDish(Guid store, DishInput i, FoodiesDb db, CancellationToken ct) {
         if (string.IsNullOrWhiteSpace(i.Name) || i.Name.Length > 120 || i.Description is null || i.Description.Length > 500 || i.Price <= 0 || i.Price > 100000 || decimal.Round(i.Price, 2) != i.Price)
             throw new ApiError(400, "invalid_dish", "Revisa el nombre, descripción y precio del platillo.");
-        if (!string.IsNullOrEmpty(i.ImageUrl) && (i.ImageUrl.Length > 500 || !Uri.TryCreate(i.ImageUrl, UriKind.Absolute, out var url) || url.Scheme != "https")) throw new ApiError(400, "invalid_image", "La foto debe ser una URL HTTPS de hasta 500 caracteres.");
+        MediaStorage.ValidateReference(i.ImageUrl, store);
+        if (!string.IsNullOrEmpty(i.ImageUrl) && !MediaStorage.IsManagedUrl(i.ImageUrl) && (i.ImageUrl.Length > 500 || !Uri.TryCreate(i.ImageUrl, UriKind.Absolute, out var url) || url.Scheme != "https")) throw new ApiError(400, "invalid_image", "La foto debe ser una URL HTTPS de hasta 500 caracteres.");
         if (!await db.Categories.AnyAsync(x => x.Id == i.CategoryId && x.StoreId == store, ct)) throw new ApiError(400, "invalid_category", "La categoría no pertenece a esta tienda.");
     }
     static void Apply(Dish d, DishInput i) { d.CategoryId = i.CategoryId; d.Name = i.Name.Trim(); d.Description = i.Description; d.Price = i.Price; d.ImageUrl = i.ImageUrl; d.IsActive = i.IsActive; d.IsAvailable = i.IsAvailable; d.SortOrder = i.SortOrder; d.UpdatedAt = DateTimeOffset.UtcNow; }

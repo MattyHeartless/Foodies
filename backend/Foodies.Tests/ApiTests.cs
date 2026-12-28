@@ -237,5 +237,18 @@ public class ApiTests : IAsyncLifetime {
   using(var body=ImageBody(System.Text.Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'></svg>"),"pretend.png"))Assert.Equal(HttpStatusCode.UnsupportedMediaType,(await manager.PostAsync(path,body)).StatusCode);
   using(var body=ImageBody(new byte[(int)MediaStorage.MaxBytes+1]))Assert.Equal(HttpStatusCode.RequestEntityTooLarge,(await manager.PostAsync(path,body)).StatusCode);
  }
+ [Fact] public async Task Dish_image_upload_is_scoped_and_usable_on_a_dish() {
+  var path=$"/api/v1/admin/stores/{storeId}/dish-image";
+  foreach(var actor in new[]{other,customer}){using var body=ImageBody(CoverPng);Assert.Equal(HttpStatusCode.Forbidden,(await actor.PostAsync(path,body)).StatusCode);}
+  using var upload=ImageBody(CoverPng);var response=await manager.PostAsync(path,upload);Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+  var url=(await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("url").GetString()!;
+  var dishes=$"/api/v1/admin/stores/{storeId}/dishes";
+  var dish=(await manager.GetFromJsonAsync<JsonElement>(dishes))[0];
+  var input=new DishInput(dish.GetProperty("categoryId").GetGuid(),"Con foto","",50,url,true,true,0);
+  var created=await manager.PostAsJsonAsync(dishes,input);Assert.Equal(HttpStatusCode.Created,created.StatusCode);
+  Assert.Equal(url,(await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("imageUrl").GetString());
+  foreach(var invalid in new[]{url.Replace(storeId.ToString("N"),otherStore.ToString("N")),"/api/v1/media/otra.png","http://example.test/a.png"})
+   Assert.Equal(HttpStatusCode.BadRequest,(await manager.PostAsJsonAsync(dishes,input with{ImageUrl=invalid})).StatusCode);
+ }
  public Task DisposeAsync(){customer?.Dispose();manager?.Dispose();kitchen?.Dispose();other?.Dispose();factory.Dispose();return Task.CompletedTask;}
 }

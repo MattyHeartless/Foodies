@@ -45,7 +45,7 @@ En Persistent Storage agregar:
 | foodies-media | `/data/foodies/media` |
 | foodies-keys | `/data/foodies/keys` |
 
-El primero guarda portadas; el segundo las claves de cookies, CSRF y OAuth. La API corre como UID 1654: comprobar escritura en ambos montajes. Los bind mounts o datos copiados necesitan permisos compatibles. Conservarlos en actualizaciones y respaldarlos junto con SQL. El frontend no necesita volumen.
+El primero guarda portadas y fotos de platillos; el segundo las claves de cookies, CSRF y OAuth. La API corre como UID 1654: comprobar escritura en ambos montajes. Los bind mounts o datos copiados necesitan permisos compatibles. Conservarlos en actualizaciones y respaldarlos junto con SQL. El frontend no necesita volumen.
 
 Para conservar datos locales, restaurar la base Foodies y copiar el contenido de `backend/Foodies.Api/App_Data/media` al volumen, conservando `stores/{id}/{archivo}` y sus permisos. Las referencias de SQL y los archivos deben corresponder al mismo respaldo.
 
